@@ -8,6 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { readBrowsers, visibleBrowsers } from '../src/lib/browsers.js';
+import { desktopBrowser, windowsBrowsers } from '../native/parse.mjs';
 
 const ok = (browsers) => ({ ok: true, browsers });
 const CHROME = { id: 'com.example.chrome', name: 'Chrome', path: '/Applications/Chrome.app' };
@@ -18,12 +19,54 @@ describe('reading what the helper said', () => {
     expect(readBrowsers(ok([CHROME]))).toEqual([CHROME]);
   });
 
-  it('drops an entry with no absolute path', () => {
+  it('drops an entry with no path', () => {
     // The path is what gets handed back for the open. Without one there is
     // nothing to act on, and the button would do nothing at all.
-    expect(readBrowsers(ok([{ ...CHROME, path: 'Chrome.app' }]))).toEqual([]);
     expect(readBrowsers(ok([{ ...CHROME, path: '' }]))).toEqual([]);
+    expect(readBrowsers(ok([{ ...CHROME, path: '   ' }]))).toEqual([]);
+    expect(readBrowsers(ok([{ ...CHROME, path: 7 }]))).toEqual([]);
     expect(readBrowsers(ok([{ id: CHROME.id, name: 'Chrome' }]))).toEqual([]);
+  });
+
+  it('keeps what the helper reports on Windows', () => {
+    // Fed from the helper's own parser, so the two halves are tested against
+    // each other. A Windows path starts with a drive letter, and asking for a
+    // leading slash meant no browser was ever listed there.
+    const keys = [
+      'HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet\\Example Browser',
+      'HKEY_LOCAL_MACHINE\\SOFTWARE\\Clients\\StartMenuInternet\\Other Browser',
+    ].join('\r\n');
+    const read = (key) => {
+      if (!key.endsWith('shell\\open\\command')) return '';
+      return key.includes('Example')
+        ? '\r\n    (Default)    REG_SZ    "C:\\Program Files\\Example\\example.exe"\r\n'
+        : '\r\n    (Default)    REG_SZ    D:\\other.exe --new-window\r\n';
+    };
+    const reported = windowsBrowsers(keys, read);
+    expect(reported).toHaveLength(2);
+    expect(readBrowsers(ok(reported))).toEqual(reported);
+  });
+
+  it('keeps a Linux browser whose Exec line is a bare command or goes through env', () => {
+    const entry = (exec) =>
+      [
+        '[Desktop Entry]',
+        'Name=Example',
+        `Exec=${exec}`,
+        'MimeType=text/html;x-scheme-handler/http;x-scheme-handler/https;',
+        '',
+      ].join('\n');
+    const reported = [
+      desktopBrowser(entry('example-browser %U'), 'example-browser'),
+      desktopBrowser(entry('env EXAMPLE_HINT=1 /snap/bin/example %U'), 'example_example'),
+      desktopBrowser(entry('/usr/bin/example %U'), 'example'),
+    ];
+    expect(reported.map((b) => b.path)).toEqual([
+      'example-browser',
+      'env EXAMPLE_HINT=1 /snap/bin/example',
+      '/usr/bin/example',
+    ]);
+    expect(readBrowsers(ok(reported))).toEqual(reported);
   });
 
   it('falls back to the id when the app named itself badly', () => {
