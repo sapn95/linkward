@@ -7,12 +7,15 @@ import { describe, it, expect } from 'vitest';
 import { isDashboard, itemOf } from '../scripts/store/dashboard.mjs';
 
 const ITEM = 'pbegofhlnmdodohhgpaalhglnjchakfb';
-const REAL = `https://chrome.google.com/webstore/devconsole/af8fe239-0758-4dac-b237-c299e0e8f9b4/${ITEM}/edit`;
+// Made up. The scripts never look at which publisher it is, and a real id names
+// a developer account, which has no business in a public test.
+const PUBLISHER = '00000000-0000-4000-8000-000000000000';
+const DASHBOARD = `https://chrome.google.com/webstore/devconsole/${PUBLISHER}/${ITEM}/edit`;
 
 describe('recognising the dashboard', () => {
-  it('reads the item id out of a real dashboard URL', () => {
-    expect(itemOf(REAL)).toBe(ITEM);
-    expect(itemOf(`${REAL}/privacy`)).toBe(ITEM);
+  it('reads the item id out of a dashboard URL', () => {
+    expect(itemOf(DASHBOARD)).toBe(ITEM);
+    expect(itemOf(`${DASHBOARD}/privacy`)).toBe(ITEM);
   });
 
   it('is not fooled by a host that merely contains the right words', () => {
@@ -38,7 +41,7 @@ describe('recognising the dashboard', () => {
     // no dashboard at all, and every script refuses to start.
     for (const href of [
       'https://chrome.google.com/webstore/devconsole/',
-      'https://chrome.google.com/webstore/devconsole/af8fe239-0758-4dac-b237-c299e0e8f9b4',
+      `https://chrome.google.com/webstore/devconsole/${PUBLISHER}`,
     ]) {
       expect(isDashboard(href)).toBe(true);
       expect(itemOf(href)).toBeNull();
