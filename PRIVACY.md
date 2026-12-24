@@ -1,7 +1,9 @@
 # Privacy
 
-linkward has no server, no account, and no analytics. Nothing it sees leaves
-your machine.
+linkward has no server, no account, and no analytics, and it sends nothing over
+the network itself. What it stores is kept by your browser. Most of that is in
+the browser's sync storage, which the browser copies to your other signed-in
+browsers if its sync is switched on: see "What it stores".
 
 ## What it looks at
 
@@ -16,13 +18,26 @@ permission that would work.
 
 ## What it stores
 
-On your machine only:
+In your browser's **sync** storage, so they follow you between your own
+signed-in browsers when the browser's sync is on:
 
-- whether the feature is on, and your never-ask list — in browser sync storage,
-  so they follow you between your own signed-in browsers;
-- the container you chose last, and any per-site choices you asked it to
-  remember — in **local** storage, because a container id means a different
+- your settings: whether the feature is on, your never-ask list, what the
+  picker does with its "remember" box, whether bookmarks are asked about, and
+  which other browsers the picker shows;
+- any per-site choices you asked it to remember: the host, the name of the
+  container you chose, and the id that container has in the browser that
+  stored the choice.
+
+In **local** storage, on this machine only:
+
+- the container you chose last, because a container id means a different
   container on a different machine.
+
+In **session** storage, which the browser holds in memory and empties when it
+closes:
+
+- when the browser last came to the front. That is how linkward tells a link
+  handed over by another application from a bookmark you opened yourself.
 
 No list of the links you opened is kept. A choice you asked to be remembered
 stores the **host**, not the address.
@@ -45,10 +60,11 @@ a message from any other id is ignored without a reply.
 
 If you switch on **Other browsers**, it also sends messages to one program on your
 machine: the helper you installed yourself with `native/install.sh`, reached under
-the fixed name `ch.sapn.linkward`. Two messages exist and no others. One asks which
-browsers are installed. The other says "open this link in that one", and carries
-only the link you were already about to open and the application path the helper
-itself had just reported. The helper reads no page, stores nothing and makes no
+the fixed name `ch.sapn.linkward`. Three messages exist and no others. One asks
+which browsers are installed. One asks for the icons of those browsers, and carries
+the application paths the helper itself had just reported. The third says "open
+this link in that one", and carries only the link you were already about to open
+and one of those paths. The helper reads no page, stores nothing and makes no
 network request of its own.
 
 Firefox asks for the `nativeMessaging` permission when you tick that box, not when
