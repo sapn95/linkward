@@ -10,12 +10,12 @@ const ITEM = 'pbegofhlnmdodohhgpaalhglnjchakfb';
 // Made up. The scripts never look at which publisher it is, and a real id names
 // a developer account, which has no business in a public test.
 const PUBLISHER = '00000000-0000-4000-8000-000000000000';
-const REAL = `https://chrome.google.com/webstore/devconsole/${PUBLISHER}/${ITEM}/edit`;
+const DASHBOARD = `https://chrome.google.com/webstore/devconsole/${PUBLISHER}/${ITEM}/edit`;
 
 describe('recognising the dashboard', () => {
-  it('reads the item id out of a real dashboard URL', () => {
-    expect(itemOf(REAL)).toBe(ITEM);
-    expect(itemOf(`${REAL}/privacy`)).toBe(ITEM);
+  it('reads the item id out of a dashboard URL', () => {
+    expect(itemOf(DASHBOARD)).toBe(ITEM);
+    expect(itemOf(`${DASHBOARD}/privacy`)).toBe(ITEM);
   });
 
   it('is not fooled by a host that merely contains the right words', () => {
