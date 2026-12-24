@@ -33,6 +33,12 @@ In **local** storage, on this machine only:
 - the container you chose last, because a container id means a different
   container on a different machine.
 
+In **session** storage, which the browser holds in memory and empties when it
+closes:
+
+- when the browser last came to the front. That is how linkward tells a link
+  handed over by another application from a bookmark you opened yourself.
+
 No list of the links you opened is kept. A choice you asked to be remembered
 stores the **host**, not the address.
 
@@ -54,10 +60,11 @@ a message from any other id is ignored without a reply.
 
 If you switch on **Other browsers**, it also sends messages to one program on your
 machine: the helper you installed yourself with `native/install.sh`, reached under
-the fixed name `ch.sapn.linkward`. Two messages exist and no others. One asks which
-browsers are installed. The other says "open this link in that one", and carries
-only the link you were already about to open and the application path the helper
-itself had just reported. The helper reads no page, stores nothing and makes no
+the fixed name `ch.sapn.linkward`. Three messages exist and no others. One asks
+which browsers are installed. One asks for the icons of those browsers, and carries
+the application paths the helper itself had just reported. The third says "open
+this link in that one", and carries only the link you were already about to open
+and one of those paths. The helper reads no page, stores nothing and makes no
 network request of its own.
 
 Firefox asks for the `nativeMessaging` permission when you tick that box, not when
