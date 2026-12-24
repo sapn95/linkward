@@ -231,6 +231,13 @@ deferring to it would leave the link to an add-on that has already stood down â€
 the same bug from the other side, with the tab opening in no container at all.
 A peer that stops answering is read as gone, and linkward goes back to asking.
 
+One link is decided from an older answer. The browser unloads linkward's
+background page when it is idle, and the link that starts it again arrives
+before the other add-on can be asked. That link goes by what the other add-on
+said last, kept in session storage until the browser closes. If the other
+add-on was paused or removed in between, that one link opens without a
+question, and the next one is asked about again.
+
 ### What is left, and the setting for it
 
 The notice stays up, and that is deliberate. Both add-ons are still holding every

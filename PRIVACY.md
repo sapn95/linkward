@@ -40,6 +40,11 @@ page can tell you when two add-ons are both moving your links and opening two ta
 for every one. No address you visited and no choice you made is in it. A host on
 your never-ask list is left out, because linkward does not act on it.
 
+linkward keeps the last answer it was given, which is the list of hosts the other
+add-on routes, in session storage. The browser holds that in memory and empties it
+when it closes. It is needed for the first link after the browser has unloaded
+linkward's background page, when the other add-on has not been asked again yet.
+
 If neither add-on is installed nothing is sent anywhere, and nothing else can ask:
 a message from any other id is ignored without a reply.
 
