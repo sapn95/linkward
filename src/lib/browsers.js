@@ -25,8 +25,9 @@
  * it is a bundle path, on Windows it starts with a drive letter, and on Linux
  * it is the Exec line of a .desktop file, which is often a bare command or goes
  * through `env`. Asking for a leading slash listed no browser at all on Windows
- * and hid the common ones on Linux. A path only ever goes back to the helper,
- * and the helper opens nothing that is not on its own list.
+ * and hid the common ones on Linux. The pages get a path with the list and do
+ * nothing with it. The one thing done with a path is handing it back to the
+ * helper, and the helper opens nothing that is not on its own list.
  */
 export function readBrowsers(reply) {
   if (!reply || typeof reply !== 'object' || reply.ok !== true) return [];
