@@ -1393,15 +1393,20 @@ describe('when something else is also deciding where links open', () => {
         return first.storage.session;
       }
 
-      /** The same area, with the read of the kept answer held until the test lets it go. */
+      /**
+       * The same area, with the read of the kept answer held until the test lets
+       * it go. It answers with what was stored when it was ASKED, which is what
+       * a real read does: a write that lands meanwhile is not in it.
+       */
       function slowToRead(kept) {
         let release;
         const area = {
           ...kept,
           get: (k) => {
             if (k !== 'peerRoutes') return kept.get(k);
+            const asked = k in kept.store ? { [k]: kept.store[k] } : {};
             return new Promise((resolve) => {
-              release = () => resolve(k in kept.store ? { [k]: kept.store[k] } : {});
+              release = () => resolve(asked);
             });
           },
         };
