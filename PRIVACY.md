@@ -1,7 +1,9 @@
 # Privacy
 
-linkward has no server, no account, and no analytics. Nothing it sees leaves
-your machine.
+linkward has no server, no account, and no analytics, and it sends nothing over
+the network itself. What it stores is kept by your browser. Most of that is in
+the browser's sync storage, which the browser copies to your other signed-in
+browsers if its sync is switched on: see "What it stores".
 
 ## What it looks at
 
@@ -16,12 +18,19 @@ permission that would work.
 
 ## What it stores
 
-On your machine only:
+In your browser's **sync** storage, so they follow you between your own
+signed-in browsers when the browser's sync is on:
 
-- whether the feature is on, and your never-ask list — in browser sync storage,
-  so they follow you between your own signed-in browsers;
-- the container you chose last, and any per-site choices you asked it to
-  remember — in **local** storage, because a container id means a different
+- your settings: whether the feature is on, your never-ask list, what the
+  picker does with its "remember" box, whether bookmarks are asked about, and
+  which other browsers the picker shows;
+- any per-site choices you asked it to remember: the host, the name of the
+  container you chose, and the id that container has in the browser that
+  stored the choice.
+
+In **local** storage, on this machine only:
+
+- the container you chose last, because a container id means a different
   container on a different machine.
 
 No list of the links you opened is kept. A choice you asked to be remembered

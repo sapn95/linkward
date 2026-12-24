@@ -151,8 +151,10 @@ That fallback is a proxy, not the fact, and it is wrong in two places. Both are
 named here rather than left to be discovered. **Neither applies to the Chromium
 build**, which does not ask the question at all:
 
-- **A link that arrives without raising the browser** — `open -g`, a cron job, a
-  script — looks like something you did in here, and is not asked about.
+- **A link that arrives without raising the browser, while the browser is
+  already in front** — `open -g`, a cron job, a script — looks like something
+  you did in here, and is not asked about. With the browser behind another
+  application it is asked about as usual.
 - **Come to the browser and open a bookmark inside a second and a half** and you
   are asked, as before — including when you only moved between two browser
   windows. That last one is a choice: not counting a window switch would mean
@@ -300,9 +302,11 @@ container permissions at all.
 
 ## Permissions
 
-Nothing is granted at install. Everything below is requested from the options
-page, in one call, when you switch the feature on — and handed back when you
-switch it off.
+Nothing that lets linkward see an address is granted at install. The manifest
+asks for `storage` and, on Firefox, for `contextualIdentities` and `cookies`,
+which is how the picker knows your containers. The access to websites is
+requested from the options page, in one call, when you switch the feature on —
+and handed back when you switch it off.
 
 | Permission                         | Why                                                                                                                                                                   |
 | ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
