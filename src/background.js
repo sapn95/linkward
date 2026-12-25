@@ -5,7 +5,7 @@
 // BEFORE it is sent, so nothing is fetched, no cookie is set, and no session is
 // created in the wrong container. Chrome MV3 removed that ability, so the Chrome
 // build can only turn the tab around after the navigation has started — see
-// docs/architecture.md for what that costs.
+// "Chrome" in README.md for what that costs.
 //
 // Everything here is off until the user switches it on: the permissions this
 // needs (`<all_urls>` above all) are requested from the options page and can be
@@ -79,6 +79,55 @@ let peerRoutesSeq = 0;
 // hosts were handed over goes on warning about a pair that no longer happens.
 let peerDefersTo = [];
 
+// The last answer, kept where it outlives a run of this page.
+//
+// The browser unloads the event page when it is idle, and a link handed over
+// from another application is usually the event that starts it again. The list
+// above is empty at that moment, and the ping that refills it is a round trip
+// to an add-on whose own page may be asleep. So the link that woke the page was
+// asked about here while container commander reopened it: the two tabs this
+// list exists to end, on the first link after every idle period.
+//
+// `storage.session`, for the reason lib/focus.js gives: it is cleared when the
+// browser closes and never written to disk, and a plain variable does not
+// survive between two runs of the page.
+const PEER_ROUTES_KEY = 'peerRoutes';
+const sessionArea = () => globalThis.chrome?.storage?.session ?? null;
+const hostList = (value) =>
+  Array.isArray(value) ? value.filter((v) => typeof v === 'string' && v) : [];
+
+/** Never rejects and is not awaited: a failed write only costs the next start. */
+function keepPeerRoutes() {
+  const kept = { hosts: peerRoutes, defersTo: peerDefersTo, at: peerRoutesAt };
+  try {
+    Promise.resolve(sessionArea()?.set({ [PEER_ROUTES_KEY]: kept })).catch(() => {});
+  } catch {
+    // Nowhere to keep it. The next start asks the peers and begins with nothing.
+  }
+}
+
+/**
+ * Read the kept answer back, once per run of the page.
+ *
+ * Only into a list nothing has filled yet. An answer that arrived in this run
+ * is newer than anything stored, whatever order the two land in. It keeps the
+ * time it was given, so it counts as stale exactly when it would have, and a
+ * refresh is already on its way: arm() starts one on every run.
+ */
+const peerRoutesRestored = (async () => {
+  if (!isFirefox()) return;
+  try {
+    const stored = (await sessionArea()?.get(PEER_ROUTES_KEY))?.[PEER_ROUTES_KEY];
+    if (peerRoutesAt !== 0) return;
+    if (!stored || typeof stored !== 'object' || !Number.isFinite(stored.at)) return;
+    peerRoutes = hostList(stored.hosts);
+    peerDefersTo = hostList(stored.defersTo);
+    peerRoutesAt = stored.at;
+  } catch {
+    // Nothing kept, or nowhere to keep it. Empty is the safe value: it asks.
+  }
+})();
+
 // tabId -> when it was flagged. A Map, not storage: this is per-session state
 // and a worker restart should forget it rather than ask about a stale tab.
 const candidates = new Map();
@@ -148,6 +197,12 @@ async function decide(details) {
   // extension where a thrown error is holding up somebody's page.
   const settings = await getSettings().catch(() => null);
   if (!settings?.enabled) return null;
+  // No peer has answered in this run yet, so the page was most likely started
+  // for this very request. What the peer said last is read back before anything
+  // is decided: one read of session storage, once per run. Here and not next to
+  // the stand-down below, so that nothing is awaited between the question
+  // "should this tab be asked about" and the line that marks it as answered.
+  if (peerRoutesAt === 0) await peerRoutesRestored;
   const ask = shouldAsk(details, {
     candidateSince: (id) => candidates.get(id),
     isExcluded: (url) => matchesAny(url, settings.neverAsk),
@@ -592,9 +647,9 @@ function ping(id) {
  * So the expired list decides this request and the refresh it starts decides
  * the next one. The cost of being wrong is one link opening in the default
  * container instead of asking, for as long as a ping takes, and only if the
- * peer really did disappear. This state cannot grow old in any other way: it
- * lives in memory, so a suspended event page comes back with an empty list and
- * arm() fills it again.
+ * peer really did disappear. The same holds for a page that was unloaded: it
+ * comes back with the answer it kept in session storage, as old as that is by
+ * then, and arm() asks again at once.
  */
 function standsDownFor(url) {
   if (Date.now() - peerRoutesAt > PEER_ROUTES_TTL_MS) refreshPeerRoutes();
@@ -658,6 +713,7 @@ function applyPeerRoutes(replies, seq) {
   peerRoutes = peerRouteHosts(replies);
   peerDefersTo = deferringTo(replies);
   peerRoutesAt = Date.now();
+  keepPeerRoutes();
 }
 
 async function takeCensus() {

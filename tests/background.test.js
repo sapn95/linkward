@@ -48,6 +48,9 @@ function makeChrome({
   // works — asking exactly as it used to — where they are not.
   windows = true,
   session = true,
+  // A peer that is there from the first ping on. The page pings while it is
+  // being imported, before a test could put a fake in place.
+  sendMessage,
 } = {}) {
   const sync = makeArea();
   const local = makeArea();
@@ -69,7 +72,7 @@ function makeChrome({
       onMessageExternal: makeEvent(),
       // Nothing is installed alongside by default: absence is the normal case,
       // and every test that wants a peer says so.
-      sendMessage: vi.fn(async () => undefined),
+      sendMessage: sendMessage ?? vi.fn(async () => undefined),
       // The native helper. Absent by default, because that is the normal case:
       // a Firefox extension cannot start an application, and the helper is a
       // separate install most profiles will never have.
@@ -81,7 +84,14 @@ function makeChrome({
     // storage.session is where the focus state outlives an event page that the
     // browser is free to tear down between the focus change and the tab that
     // follows it.
-    storage: { sync, local, onChanged: makeEvent(), ...(session ? { session: makeArea() } : {}) },
+    // `session` may also be an area a test hands in: storage.session outlives a
+    // run of the event page, so the tests that start the page twice share one.
+    storage: {
+      sync,
+      local,
+      onChanged: makeEvent(),
+      ...(session ? { session: session === true ? makeArea() : session } : {}),
+    },
     permissions: { contains: vi.fn(async () => granted), onAdded: makeEvent() },
     tabs: {
       onCreated: makeEvent(),
@@ -1350,6 +1360,109 @@ describe('when something else is also deciding where links open', () => {
       vi.advanceTimersByTime(6 * 60 * 1000);
       await c.tabs.onCreated.emit({ id: 7 });
       expect(await ask(c, { url: 'https://docs.example.com/x' })).toEqual({});
+    });
+
+    describe('on the link that starts the event page again', () => {
+      // The browser unloads an idle event page, and a link handed over from
+      // another application is usually what starts it again. Everything the
+      // page kept in a variable is gone then, and the ping that refills the
+      // list is a round trip to an add-on whose own page may be asleep.
+
+      /** A peer that is asked while the page is being imported and answers when told to. */
+      function sleepingPeer(routes) {
+        const held = [];
+        const sendMessage = vi.fn((id, msg) => {
+          if (id !== COMMANDER || msg?.type !== 'cc:ping') return Promise.resolve(undefined);
+          return new Promise((resolve) => {
+            held.push(() =>
+              resolve({ id: COMMANDER, name: 'container commander', routing: true, routes }),
+            );
+          });
+        });
+        const wake = async () => {
+          for (const go of held.splice(0)) go();
+          await settle(20);
+        };
+        return { sendMessage, wake };
+      }
+
+      /** storage.session as one run of the page left it, with the peer's answer in it. */
+      async function unloadedAfter(routes) {
+        const first = await boot();
+        await withPeer(first, routes);
+        return first.storage.session;
+      }
+
+      /**
+       * The same area, with the read of the kept answer held until the test lets
+       * it go. It answers with what was stored when it was ASKED, which is what
+       * a real read does: a write that lands meanwhile is not in it.
+       */
+      function slowToRead(kept) {
+        let release;
+        const area = {
+          ...kept,
+          get: (k) => {
+            if (k !== 'peerRoutes') return kept.get(k);
+            const asked = k in kept.store ? { [k]: kept.store[k] } : {};
+            return new Promise((resolve) => {
+              release = () => resolve(asked);
+            });
+          },
+        };
+        return { area, release: () => release() };
+      }
+
+      it('gives way from what the peer said before the page was unloaded', async () => {
+        // Without it the link is asked about here while container commander
+        // reopens it: two tabs, on the first link after every idle period.
+        const session = await unloadedAfter(['docs.example.com']);
+        const peer = sleepingPeer(['docs.example.com']);
+        const c = await boot({ session, sendMessage: peer.sendMessage });
+        await c.tabs.onCreated.emit({ id: 7 });
+        expect(await ask(c, { url: 'https://docs.example.com/x' })).toEqual({});
+        // The answer was kept, not the question dropped: other hosts are asked about.
+        await c.tabs.onCreated.emit({ id: 8 });
+        expect(await ask(c, { url: 'https://other.example.org/x', tabId: 8 })).toHaveProperty(
+          'redirectUrl',
+        );
+        await peer.wake();
+      });
+
+      it('reads the kept answer before it decides, when the request is the faster one', async () => {
+        const kept = slowToRead(await unloadedAfter(['docs.example.com']));
+        const peer = sleepingPeer(['docs.example.com']);
+        const c = await boot({ session: kept.area, sendMessage: peer.sendMessage });
+        await c.tabs.onCreated.emit({ id: 7 });
+        const held = ask(c, { url: 'https://docs.example.com/x' });
+        await settle(20);
+        kept.release();
+        expect(await held).toEqual({});
+        await peer.wake();
+      });
+
+      it('believes an answer from this run over the one it kept', async () => {
+        // The peer was removed while the page was unloaded. Nobody answers the
+        // ping of this run, and that is newer than anything kept: standing down
+        // for an add-on that is gone opens the link in no container at all.
+        const kept = slowToRead(await unloadedAfter(['docs.example.com']));
+        const c = await boot({ session: kept.area });
+        await settle(20);
+        // The read lands after the ping of this run has been answered.
+        kept.release();
+        await settle(20);
+        await c.tabs.onCreated.emit({ id: 7 });
+        expect(await ask(c, { url: 'https://docs.example.com/x' })).toHaveProperty('redirectUrl');
+        // And the next start begins from the newer answer.
+        expect(c.storage.session.store.peerRoutes.hosts).toEqual([]);
+      });
+
+      it('still stands down within one run when there is nowhere to keep the answer', async () => {
+        const c = await boot({ session: false });
+        await withPeer(c, ['docs.example.com']);
+        await c.tabs.onCreated.emit({ id: 7 });
+        expect(await ask(c, { url: 'https://docs.example.com/x' })).toEqual({});
+      });
     });
 
     it('tells the peer it has been given way to, and which build is saying so', async () => {

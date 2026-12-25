@@ -27,6 +27,12 @@ On your machine only:
 No list of the links you opened is kept. A choice you asked to be remembered
 stores the **host**, not the address.
 
+If you also use container commander, one thing it said is kept until the browser
+closes:
+
+- the hosts it last said it routes, and when it said so — in **session** storage,
+  which the browser holds in memory only. "What it sends" says what that is for.
+
 ## What it sends
 
 Nothing over the network. There is no network code in this extension.
@@ -39,6 +45,11 @@ links and which hosts you have pinned to a container — so that either settings
 page can tell you when two add-ons are both moving your links and opening two tabs
 for every one. No address you visited and no choice you made is in it. A host on
 your never-ask list is left out, because linkward does not act on it.
+
+linkward keeps the last answer it was given, which is the list of hosts the other
+add-on routes, in session storage. The browser holds that in memory and empties it
+when it closes. It is needed for the first link after the browser has unloaded
+linkward's background page, when the other add-on has not been asked again yet.
 
 If neither add-on is installed nothing is sent anywhere, and nothing else can ask:
 a message from any other id is ignored without a reply.
