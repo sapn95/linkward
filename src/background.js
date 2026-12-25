@@ -5,7 +5,7 @@
 // BEFORE it is sent, so nothing is fetched, no cookie is set, and no session is
 // created in the wrong container. Chrome MV3 removed that ability, so the Chrome
 // build can only turn the tab around after the navigation has started — see
-// docs/architecture.md for what that costs.
+// "Chrome" in README.md for what that costs.
 //
 // Everything here is off until the user switches it on: the permissions this
 // needs (`<all_urls>` above all) are requested from the options page and can be
