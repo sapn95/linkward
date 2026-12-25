@@ -46,6 +46,12 @@ must point at something Windows can execute — a `.mjs` is not, so a `.cmd`
 wrapper is written beside it and that is what gets registered. The key goes in
 `HKCU`, so no administrator is needed.
 
+None of this has been run on a Windows machine yet; the list is tested with
+sample registry output only. Starting a browser that is not already running may
+fail there: Firefox may end everything the helper started once the helper has
+answered, and a browser started for the link would go with it. One that is
+already running should only get the link handed over.
+
 ## What it does
 
 Three commands and deliberately no more.

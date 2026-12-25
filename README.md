@@ -362,6 +362,11 @@ and Launch Services agrees they are http handlers. None of them claims `file`.
 A browser opens a local page too. `text/html` is the same capability in the
 shape the Linux desktop uses, and Windows keeps the list itself.
 
+None of this has been run on a Windows machine yet; the list is tested with
+sample registry output only. Starting a browser that is not already running may
+fail there: Firefox may end everything the helper started once the helper has
+answered, and a browser started for the link would go with it.
+
 No architecture split — the helper is a node script, so arm64 and x86-64 run
 the same file.
 

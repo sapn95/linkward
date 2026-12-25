@@ -16,10 +16,18 @@
  * reads `Info.plist` files written by whoever shipped the application, so a
  * name is somebody else's string and is treated as one.
  *
- * `path` is required and must be absolute, because it is what gets handed back
- * for the open. An entry without one is an entry that cannot be acted on, and
- * showing a button that silently does nothing is the failure this add-on
- * already has a catalogue entry about.
+ * `path` is required, because it is what gets handed back for the open. An
+ * entry without one is an entry that cannot be acted on, and showing a button
+ * that silently does nothing is the failure this add-on already has a catalogue
+ * entry about.
+ *
+ * What it looks like is the helper's business and is not checked here. On macOS
+ * it is a bundle path, on Windows it starts with a drive letter, and on Linux
+ * it is the Exec line of a .desktop file, which is often a bare command or goes
+ * through `env`. Asking for a leading slash listed no browser at all on Windows
+ * and hid the common ones on Linux. The pages get a path with the list and do
+ * nothing with it. The one thing done with a path is handing it back to the
+ * helper, and the helper opens nothing that is not on its own list.
  */
 export function readBrowsers(reply) {
   if (!reply || typeof reply !== 'object' || reply.ok !== true) return [];
@@ -28,7 +36,7 @@ export function readBrowsers(reply) {
     if (!b || typeof b !== 'object') continue;
     const id = text(b.id);
     const path = text(b.path);
-    if (!id || !path.startsWith('/')) continue;
+    if (!id || !path) continue;
     out.push({ id, path, name: text(b.name) || id });
   }
   // Deduplicated on id, keeping the first: the helper sorts by name, so the
