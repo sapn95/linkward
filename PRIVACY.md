@@ -27,6 +27,12 @@ On your machine only:
 No list of the links you opened is kept. A choice you asked to be remembered
 stores the **host**, not the address.
 
+If you also use container commander, one thing it said is kept until the browser
+closes:
+
+- the hosts it last said it routes, and when it said so — in **session** storage,
+  which the browser holds in memory only. "What it sends" says what that is for.
+
 ## What it sends
 
 Nothing over the network. There is no network code in this extension.
