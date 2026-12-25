@@ -77,7 +77,6 @@ if (firefox) {
   // promise a container picker to a browser that has no containers.
   manifest.description =
     'Asks where a link should open, before it opens. Or copies the URL and opens nothing.';
-  // Chrome MV3 has no blocking webRequest, so the Chrome build asks AFTER the
   // The helper that opens another browser is installed by native/install.sh,
   // which writes a Firefox native-messaging manifest. Nothing on Chrome reads
   // it, so declaring the permission there would name a capability with nothing
@@ -85,8 +84,9 @@ if (firefox) {
   manifest.optional_permissions = manifest.optional_permissions.filter(
     (p) => p !== 'nativeMessaging',
   );
+  // Chrome MV3 has no blocking webRequest, so the Chrome build asks AFTER the
   // navigation starts rather than before it, through webNavigation — see
-  // docs/architecture.md. Neither webRequest permission is ever requested
+  // "Chrome" in README.md. Neither webRequest permission is ever requested
   // there, and the store rejects a version that declares what it does not use.
   manifest.optional_permissions = manifest.optional_permissions.filter(
     (p) => p !== 'webRequestBlocking' && p !== 'webRequest',
