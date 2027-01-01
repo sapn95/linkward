@@ -337,6 +337,25 @@ jobs:
               # step failed. Nothing to upload, but DO go on and publish it.
               echo "::notice::Version already uploaded — continuing to publish it."
             elif grep -qiE 'ITEM_NOT_UPDATABLE|pending review' <<<"$out"; then
+              # Which version is in review? A republish that is only here because
+              # Firefox failed finds the very version it carries: Chrome has it,
+              # so Firefox must not wait for that review. If the store does not
+              # say, treat it as another version and hold back as before.
+              token="$(curl -fsS --connect-timeout 10 --max-time 30 https://oauth2.googleapis.com/token \
+                --data-urlencode "client_id=$CLIENT_ID" \
+                --data-urlencode "client_secret=$CLIENT_SECRET" \
+                --data-urlencode "refresh_token=$REFRESH_TOKEN" \
+                --data-urlencode 'grant_type=refresh_token' | jq -r '.access_token // empty')" || token=''
+              draft="$(curl -fsS --connect-timeout 10 --max-time 30 \
+                -H "Authorization: Bearer $token" -H 'x-goog-api-version: 2' \
+                "https://www.googleapis.com/chromewebstore/v1.1/items/$EXTENSION_ID?projection=DRAFT" |
+                jq -r '.crxVersion // empty')" || draft=''
+              if [ "v$draft" = "$TAG" ]; then
+                echo "queued=true" >> "$GITHUB_OUTPUT"
+                echo "::notice::$TAG is already in the Chrome review queue — nothing to upload, and Firefox can go ahead."
+                exit 0
+              fi
+              echo "In review at the Chrome Web Store: ${draft:-unknown version}"
               # The store refuses uploads while a prior submission is in review.
               # Soft skip: the GitHub release still succeeded. The next step turns
               # this into a tracking issue — a warning annotation is read once, on
@@ -373,7 +392,11 @@ jobs:
       # the same way the daily credentials check does, and close it again as
       # soon as a later run publishes.
       - name: Track an unpublished Chrome release
-        if: ${{ !cancelled() && steps.cws.outputs.ready == 'true' && steps.cwspublish.outcome == 'success' }}
+        # A version that was in review before this run changes nothing here: an
+        # open issue is about another one, and must not be closed for it.
+        if: >-
+          ${{ !cancelled() && steps.cws.outputs.ready == 'true' &&
+          steps.cwspublish.outcome == 'success' && steps.cwspublish.outputs.queued != 'true' }}
         # Bookkeeping must never decide how the release looks: a hiccup in the
         # issues API would otherwise red a run whose stores are all fine.
         continue-on-error: true
